@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "setup": "node scripts/setup-assets.mjs",
-    "predev": "node scripts/setup-assets.mjs",
+    "predev": "node scripts/setup-assets.mjs && node scripts/build-voices.ts",
     "dev": "vite --host",
     "prebuild": "node scripts/setup-assets.mjs && node scripts/build-voices.ts",
     "build": "tsc --noEmit && vite build",

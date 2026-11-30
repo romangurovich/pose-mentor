@@ -14,7 +14,9 @@ export function clipId(voice: string, text: string): string {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
-/** a voice's clip folder in public/voice ("af_heart", "de_DE-thorsten-high", "fr_FR-upmc-medium-pierre") */
+/** a voice's clip folder in public/voice ("af_heart", "de_DE-thorsten-high", "fr_FR-upmc-medium-pierre", "orpheus-tara") */
 export function voiceKey(v: TtsVoice): string {
-  return v.engine === "kokoro" ? v.voice : v.speaker ? `${v.model}-${v.speaker}` : v.model;
+  if (v.engine === "kokoro") return v.voice;
+  if (v.engine === "orpheus") return `orpheus-${v.voice}`;
+  return v.speaker ? `${v.model}-${v.speaker}` : v.model;
 }

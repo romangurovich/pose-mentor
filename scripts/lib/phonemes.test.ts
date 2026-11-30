@@ -59,7 +59,7 @@ describe("eSpeak-NG for Kokoro's and Piper's languages", async () => {
   const piperEspeak: Record<string, string> = { de_DE: "de", ru_RU: "ru", fr_FR: "fr" };
   const ids = new Set(
     LOCALES.flatMap((l) =>
-      Object.values(l.tts ?? {}).flatMap((v) => (v.engine === "kokoro" ? (v.espeak ? [v.espeak] : []) : [piperEspeak[v.model.split("-")[0]]])),
+      Object.values(l.tts ?? {}).flatMap((v) => (v.engine === "kokoro" ? (v.espeak ? [v.espeak] : []) : v.engine === "piper" ? [piperEspeak[v.model.split("-")[0]]] : [])),
     ),
   );
   for (const id of ids) {

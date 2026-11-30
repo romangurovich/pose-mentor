@@ -62,6 +62,9 @@ webcam ─► MediaPipe Pose (WASM/WebGL) ─► 33 landmarks ─► One Euro fi
   of synthesis) is slow — cache `data/kokoro`, `data/piper` and `public/voice` in CI. Each voice's settings are stored with
   its clips (`settings.json`); change them, or bump `REV` in the script, and that voice is regenerated. In `npm run dev`
   without clips, the coach uses the device voice.
+  **English female is the exception:** Orpheus 3B, voice "tara". It needs a GPU, so its clips are recorded once with
+  `npm run voices:tara` and committed in `voice-recordings/`; the build only copies them in. A test fails if a phrase
+  has no recording. See **[docs/voice.md](docs/voice.md)**.
 
   **Prosody is set deliberately, the same way in every language** (`scripts/lib/prosody.ts`). Pace: each voice is measured
   and slowed (never sped up) to a per-language target of about 80% of that language's conversational syllable rate —
@@ -172,6 +175,8 @@ AAOS normative ranges and standard clinical cues. Each check's `basis` is shown 
 | `npm run data:fetch-rehabpile` | download the matching Rehab-Pile subsets into `data/rehabpile` (≈130 MB, needs numpy) |
 | `npm run data:calibrate-rehabpile` | regenerate `docs/calibration-rehabpile.md` |
 | `npm run voices` | generate the coach's voice clips in `public/voice/` (also run by `build`; run it by hand to hear changed coaching text in `dev`) (downloads the Kokoro and Piper models, ≈700 MB, into `data/` on first run) |
+| `npm run voices:tara` | record new or changed English female phrases with Orpheus 3B "tara" into `voice-recordings/` (needs an NVIDIA GPU and the Python setup in [docs/voice.md](docs/voice.md)) |
+| `node scripts/e2e-voice.mjs` | headless check that English sessions play only natural-voice clips: tara for female, Kokoro for male (needs `npm run dev`, built clips, and `public/test-videos/squat-side.webm`) |
 | `node scripts/e2e-smoke.mjs` | headless Chromium end-to-end: library → setup → live session on a real exercise video → summary (needs `npm run dev`, `npx playwright install chromium`, and a clip in `public/test-videos/`) |
 
 **Deep link for demos and tests:** `/?exercise=squat&video=/clip.webm&goal=0.8&reps=5&voice=0&delegate=CPU` starts a session

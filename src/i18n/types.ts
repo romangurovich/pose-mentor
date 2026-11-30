@@ -277,11 +277,16 @@ export interface Locale {
 }
 
 /**
- * A pre-generated voice. Kokoro-82M where it has the language and gender (best quality); otherwise a Piper voice
- * from rhasspy/piper-voices.
+ * A pre-generated voice. Kokoro-82M where it has the language and gender; otherwise a Piper voice from
+ * rhasspy/piper-voices. English female is Orpheus 3B, which needs a GPU, so it's recorded separately and committed.
  */
 export type TtsVoice =
   /** `espeak` = eSpeak-NG voice that phonemizes non-English text at build time (English uses kokoro-js's own) */
   | { engine: "kokoro"; voice: string; espeak?: string }
   /** `model` as named in piper-voices ("de_DE-thorsten-high"); `speaker` for multi-speaker models */
-  | { engine: "piper"; model: string; speaker?: string };
+  | { engine: "piper"; model: string; speaker?: string }
+  /**
+   * Orpheus 3B voice ("tara"). Recorded on a GPU by scripts/tts/render_voice.py into voice-recordings/orpheus-<voice>/
+   * (committed); the build copies those clips instead of synthesizing.
+   */
+  | { engine: "orpheus"; voice: string };

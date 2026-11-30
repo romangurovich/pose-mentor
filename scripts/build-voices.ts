@@ -7,12 +7,14 @@
  *
  * Kokoro-82M (Apache-2.0) and Piper voices (licences per voice, see README) run here on native ONNX Runtime. English
  * is phonemized by kokoro-js; everything else by eSpeak-NG (GPL-3.0) — a build-time tool only, not shipped with the app.
+ * Orpheus voices (English female, "tara") need a GPU, so they're recorded separately (scripts/tts/render_voice.py) into
+ * voice-recordings/, which is committed; this script only copies those clips in.
  *
  * Prosody is deliberate (scripts/lib/prosody.ts): each voice is calibrated to a calm per-language pace, and phrases
  * are built clause by clause with fixed pauses. A voice's settings are stored with its clips; when they change, the
  * voice is regenerated. Bump REV after changing phonemization or synthesis.
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { KokoroTTS } from "kokoro-js";
@@ -32,6 +34,8 @@ const ROOT = join(import.meta.dirname, "..");
 const OUT = join(ROOT, "public", "voice");
 const MODEL_DIR = join(ROOT, "data", "kokoro");
 const PIPER_DIR = join(ROOT, "data", "piper");
+/** committed Orpheus recordings, one folder per voice key ("orpheus-tara") */
+const RECORDED_DIR = join(ROOT, "voice-recordings");
 const HF = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main";
 
 const espeakData = join(ROOT, "node_modules", "@echogarden", "espeak-ng-emscripten", "espeak-ng.data");
@@ -110,6 +114,7 @@ async function synth(text: string, v: TtsVoice, speed: number): Promise<{ sample
 }
 
 async function synthRaw(text: string, v: TtsVoice, speed: number): Promise<{ samples: Float32Array; rate: number }> {
+  if (v.engine === "orpheus") throw new Error(`${voiceKey(v)} is recorded on a GPU, not synthesized here (npm run voices:tara)`);
   if (v.engine === "piper") {
     const key = voiceKey(v);
     if (!piper.has(key)) piper.set(key, loadPiper(PIPER_DIR, v.model, v.speaker, ipa));
@@ -169,6 +174,30 @@ interface VoiceSettings {
 }
 const REV = 2;
 
+/**
+ * An Orpheus voice: copy its recordings for the current phrases into public/voice; phrases without one are left out
+ * of the manifest (the app uses the device voice for them) and listed so they can be recorded.
+ */
+function copyRecorded(l: Locale, voice: string, dir: string): string[] {
+  const src = join(RECORDED_DIR, voice);
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const ids: string[] = [];
+  const missing: string[] = [];
+  for (const text of allPhrases(l)) {
+    const id = clipId(voice, text);
+    if (!existsSync(join(src, `${id}.mp3`))) {
+      missing.push(text);
+      continue;
+    }
+    copyFileSync(join(src, `${id}.mp3`), join(dir, `${id}.mp3`));
+    ids.push(id);
+  }
+  console.log(`${voice}: ${ids.length} recorded clips copied`);
+  if (missing.length) console.warn(`${voice}: ${missing.length} phrases not recorded yet (device voice until \`npm run voices:tara\`): ${JSON.stringify(missing)}`);
+  return [...new Set(ids)].sort();
+}
+
 const manifest: VoiceManifest = { voices: {} };
 let made = 0, kept = 0;
 const t0 = Date.now();
@@ -176,6 +205,10 @@ for (const l of LOCALES) {
   for (const v of Object.values(l.tts ?? {})) {
     const voice = voiceKey(v);
     const dir = join(OUT, voice);
+    if (v.engine === "orpheus") {
+      manifest.voices[voice] = copyRecorded(l, voice, dir);
+      continue;
+    }
     const settingsFile = join(dir, "settings.json");
     const want = { rev: REV, voice: v, target: TARGET_RATE[l.id], pauses: PAUSE_MS };
     let settings: VoiceSettings | null = existsSync(settingsFile) ? JSON.parse(readFileSync(settingsFile, "utf8")) : null;

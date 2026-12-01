@@ -127,6 +127,16 @@ const SAME_CUE_GAP_MS = 7000;
 const FRAME_OK_MS = 400;
 /** how long the "good to go" banner stays up */
 const GOOD_TO_GO_SHOW_MS = 2500;
+/**
+ * Losing someone who was just properly in frame is usually a hiccup (detector dropout, a hand passing the lens,
+ * a limb briefly leaving the edge mid-rep), not them walking off. Counted from the last fully framed frame:
+ *   < HICCUP_MS        → hold everything as it was: no status change, no speech, the rep / hold carries on after
+ *   < LOST_SPEAK_MS    → the card may show, but the coach stays quiet ("step back", "turn sideways")
+ *   < QUIET_RETURN_MS  → coming back in doesn't re-announce "good to go"
+ */
+const HICCUP_MS = 1500;
+const LOST_SPEAK_MS = 3500;
+const QUIET_RETURN_MS = 8000;
 
 interface FaultTrack {
   on: boolean;
@@ -273,6 +283,10 @@ export class CoachEngine {
   private frameOkSince: number | null = null;
   private framedAnnounced = false;
   private goodToGoAt: number | null = null;
+  /** last time everything needed was in view after "good to go" (for hiccup tolerance) */
+  private lastFramedAt: number | null = null;
+  /** primary value / progress / facing of the last analysed frame, shown while a hiccup is held */
+  private held = { value: 0, p: 0, facing: 1 };
 
   constructor(ex: ExerciseDef, opts: EngineOptions) {
     this.ex = ex;
@@ -527,8 +541,20 @@ export class CoachEngine {
     this.frameOkSince ??= t;
     if (this.framedAnnounced || t - this.frameOkSince < FRAME_OK_MS) return;
     this.framedAnnounced = true;
+    // back after a short absence: they know they're in frame, no need to say it again
+    if (this.lastFramedAt !== null && this.frameOkSince - this.lastFramedAt < QUIET_RETURN_MS) return;
     this.goodToGoAt = t;
     this.say(this.m.say.goodToGo(this.ex.kind), "info", t, "good-to-go-" + this.sideIndex, true);
+  }
+
+  /** framed until moments ago: treat the loss as a hiccup and hold the current state */
+  private inHiccup(t: number): boolean {
+    return this.framedAnnounced && this.lastFramedAt !== null && t - this.lastFramedAt < HICCUP_MS;
+  }
+
+  /** lost from frame only briefly: show it, but don't nag yet */
+  private recentlyLost(t: number): boolean {
+    return this.lastFramedAt !== null && t - this.lastFramedAt < LOST_SPEAK_MS;
   }
 
   private goodToGo(t: number): boolean {
@@ -554,6 +580,7 @@ export class CoachEngine {
       this.lastCuedAttempt.clear();
       this.switchSince = t;
       this.resetFraming();
+      this.lastFramedAt = null; // the new side gets its own "good to go"
       this.setStatus("switch", t);
       this.say(this.m.say.switchSides(this.sideWord(next)), "info", t, "switch", true);
     } else {
@@ -565,18 +592,20 @@ export class CoachEngine {
 
   // ───────────────────────────────────────────── main update ─────────────────────────────────────────────
 
-  update(f: PoseFrame | null): CoachState {
+  /** `now` is the clock for frames with no person in them (a frame carries its own time) */
+  update(f: PoseFrame | null, now?: number): CoachState {
     this.events = [];
-    const t = f?.t ?? this.lastT ?? 0;
+    const t = f?.t ?? now ?? this.lastT ?? 0;
     const dt = this.lastT === null ? 0 : Math.min(0.25, Math.max(0, (t - this.lastT) / 1000));
     this.lastT = t;
 
     if (this.status === "done") return this.snapshot(f, [], 0, 0, 1, []);
 
+    const hold = () => this.snapshot(f, [], this.held.value, this.held.p, this.held.facing, []);
+
     if (!f) {
-      if (this.lastSeen !== null && t - this.lastSeen < 700 && this.status !== "searching") {
-        return this.snapshot(null, [], 0, 0, 1, []); // hold the current state through a short dropout
-      }
+      // hold the current state through a short dropout
+      if (this.inHiccup(t) || (this.lastSeen !== null && t - this.lastSeen < 700 && this.status !== "searching")) return hold();
       this.setStatus("searching", t);
       this.resetFraming();
       this.moving = false;
@@ -594,6 +623,7 @@ export class CoachEngine {
     const g = this.gate(f, side);
     if (g) this.gateBadSince ??= t;
     else this.gateBadSince = null;
+    if (g && this.inHiccup(t)) return hold();
     const gated = g !== null && (this.gateBadSince !== null && t - this.gateBadSince > 450 || (this.status !== "active" && this.status !== "ready"));
     if (gated) {
       const s: Status = g!.kind;
@@ -604,7 +634,7 @@ export class CoachEngine {
       this.armed = false;
       this.resetFraming();
       this.clearFaults();
-      if (this.status === s) {
+      if (this.status === s && !this.recentlyLost(t)) {
         const text = s === "framing" ? this.m.say.stepBack(this.m.list(g!.missing)) : this.ex.view === "side" ? this.m.say.turnSideways : this.m.say.faceCamera;
         this.say(text, "info", t, s);
       }
@@ -613,13 +643,16 @@ export class CoachEngine {
 
     const value = this.metric(this.ex.primary.metric, f, side, facing);
     const p = this.progressOf(value);
+    if (!g) this.held = { value, p, facing };
 
     if (this.status === "switch" && t - this.switchSince < 2500) {
       return this.snapshot(f, [], value, p, facing, []);
     }
 
-    if (!g) this.confirmFraming(t);
-    else this.frameOkSince = null;
+    if (!g) {
+      this.confirmFraming(t);
+      if (this.framedAnnounced) this.lastFramedAt = t;
+    } else this.frameOkSince = null;
 
     return this.ex.kind === "reps" ? this.updateReps(f, side, facing, value, p, t) : this.updateHold(f, side, facing, value, p, t, dt);
   }

@@ -192,7 +192,7 @@ export function Session({ ex, cfg, onExit }: Props) {
       if (!raw) displaySmoother.reset();
       const lastFrame = raw ? smoother.apply(raw) : null;
       if (!raw) smoother.reset();
-      const st = doneRef.current ? null : engineRef.current.update(lastFrame);
+      const st = doneRef.current ? null : engineRef.current.update(lastFrame, now);
       if (st) {
         for (const ev of st.events) {
           if (ev.type === "say") voiceRef.current.say(ev.text, ev.kind);

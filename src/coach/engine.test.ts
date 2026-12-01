@@ -156,6 +156,74 @@ describe("CoachEngine · reps", () => {
   });
 });
 
+describe("CoachEngine · losing the person", () => {
+  const squat = getExercise("squat");
+  const feet = [LM.leftAnkle, LM.rightAnkle, LM.leftHeel, LM.rightHeel, LM.leftFootIndex, LM.rightFootIndex];
+  const said = (evs: CoachEvent[]) => evs.flatMap((e) => (e.type === "say" ? [e.text] : []));
+
+  /** engine that has said "good to go" and is standing ready, plus a clock */
+  function framed() {
+    const engine = new CoachEngine(squat, { rangeGoal: 0.8, reps: 10 });
+    let t = 0;
+    for (let i = 0; i < 120; i++) engine.update(sidePose((t += 33)));
+    return { engine, t };
+  }
+
+  it("rides out a brief dropout silently, without re-announcing 'good to go'", () => {
+    let { engine, t } = framed();
+    const events: CoachEvent[] = [];
+    for (let i = 0; i < 30; i++) {
+      const st = engine.update(null, (t += 33)); // ~1 s with nobody detected
+      expect(st.status).toBe("ready");
+      events.push(...st.events);
+    }
+    for (let i = 0; i < 10; i++) {
+      const f = sidePose((t += 33));
+      for (const j of feet) f.vis[j] = 0.1; // then feet flicker out
+      const st = engine.update(f);
+      expect(st.status).not.toBe("framing");
+      events.push(...st.events);
+    }
+    for (let i = 0; i < 60; i++) events.push(...engine.update(sidePose((t += 33))).events);
+    expect(said(events)).toEqual([]);
+  });
+
+  it("keeps a rep going through a hiccup mid-rep", () => {
+    const engine = new CoachEngine(squat, { rangeGoal: 0.8, reps: 10 });
+    const frames = squats(2, squat.primary.target);
+    // drop ~0.8 s of frames in the middle of the second rep
+    const mid = Math.floor(frames.length * 0.75);
+    let reps = 0;
+    for (const [i, f] of frames.entries()) {
+      const st = i > mid && i < mid + 25 ? engine.update(null, f.t) : engine.update(f);
+      reps += st.events.filter((e) => e.type === "rep").length;
+    }
+    expect(reps).toBe(2);
+  });
+
+  it("speaks up once they've really gone, and welcomes them back after a long absence", () => {
+    let { engine, t } = framed();
+    const events: CoachEvent[] = [];
+    const lostAt = t;
+    let st = engine.update(null, t);
+    for (let i = 0; i < 150; i++) {
+      const f = sidePose((t += 33));
+      for (const j of feet) f.vis[j] = 0.1;
+      st = engine.update(f);
+      events.push(...st.events);
+      if (t - lostAt < 3000) expect(said(st.events)).toEqual([]);
+    }
+    expect(st.status).toBe("framing");
+    expect(said(events).some((x) => /feet/.test(x))).toBe(true);
+    // gone for good: nobody in view for a while, then back
+    for (let i = 0; i < 300; i++) st = engine.update(null, (t += 33));
+    expect(st.status).toBe("searching");
+    const back: CoachEvent[] = [];
+    for (let i = 0; i < 30; i++) back.push(...engine.update(sidePose((t += 33))).events);
+    expect(said(back).some((x) => /good to go/.test(x))).toBe(true);
+  });
+});
+
 describe("repPhases", () => {
   it("times the way out and the way back from the top of the rep", () => {
     const trace = [0.3, 0.6, 1, 0.98, 1.02, 0.95, 0.5, 0.15].map((p, i) => ({ t: i * 100, p }));

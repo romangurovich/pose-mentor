@@ -1,4 +1,4 @@
-import type { TtsVoice } from "../i18n/types.ts";
+import type { RecordedVoice, TtsVoice } from "../i18n/types.ts";
 
 /** Stable 53-bit string hash (cyrb53) → base-36 id; names pre-generated voice clips identically in Node and the browser. */
 export function clipId(voice: string, text: string): string {
@@ -14,9 +14,14 @@ export function clipId(voice: string, text: string): string {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
-/** a voice's clip folder in public/voice ("af_heart", "de_DE-thorsten-high", "fr_FR-upmc-medium-pierre", "orpheus-tara") */
+/** recorded on a GPU and committed in voice-recordings/<voiceKey> (Orpheus, Maya1), not synthesized by the build */
+export function isRecorded(v: TtsVoice): v is RecordedVoice {
+  return v.engine === "orpheus" || v.engine === "maya";
+}
+
+/** a voice's clip folder in public/voice ("af_heart", "de_DE-thorsten-high", "fr_FR-upmc-medium-pierre", "orpheus-tara", "maya-warm-30s") */
 export function voiceKey(v: TtsVoice): string {
   if (v.engine === "kokoro") return v.voice;
-  if (v.engine === "orpheus") return `orpheus-${v.voice}`;
+  if (isRecorded(v)) return `${v.engine}-${v.voice}`;
   return v.speaker ? `${v.model}-${v.speaker}` : v.model;
 }

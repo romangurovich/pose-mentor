@@ -64,9 +64,10 @@ webcam ─► MediaPipe Pose (WASM/WebGL) ─► 33 landmarks ─► One Euro fi
   its clips (`settings.json`); change them, or bump `REV` in the script, and that voice is regenerated. `npm run dev`
   runs the same incremental step first, so pulled or edited phrases and voices are in place (about a second when nothing
   changed). If a voice's clips are missing, the coach uses the device voice.
-  **English female is the exception:** Orpheus 3B, voice "tara". It needs a GPU, so its clips are recorded once with
-  `npm run voices:tara` and committed in `voice-recordings/`; the build only copies them in. A test fails if a phrase
-  has no recording. See **[docs/voice.md](docs/voice.md)**.
+  **English is the exception:** female is Orpheus 3B, voice "tara"; male is Maya1, a voice described in words
+  ("warm-30s"). Both need a GPU, so their clips are recorded once with `npm run voices:tara` / `npm run voices:maya`
+  and committed in `voice-recordings/`; the build only copies them in. A test fails if a phrase has no recording. See
+  **[docs/voice.md](docs/voice.md)**.
 
   **Prosody is set deliberately, the same way in every language** (`scripts/lib/prosody.ts`). Pace: each voice is measured
   and slowed (never sped up) to a per-language target of about 80% of that language's conversational syllable rate —
@@ -78,7 +79,7 @@ webcam ─► MediaPipe Pose (WASM/WebGL) ─► 33 landmarks ─► One Euro fi
 
   | | Female | Male |
   |---|---|---|
-  | English | Kokoro `af_heart` | Kokoro `am_michael` |
+  | English | [Orpheus 3B](https://huggingface.co/canopylabs/orpheus-3b-0.1-ft) `tara`, recorded — Apache-2.0 | [Maya1](https://huggingface.co/maya-research/maya1) `warm-30s`, recorded — Apache-2.0 |
   | Español | Kokoro `ef_dora` | Kokoro `em_alex` |
   | Français | Kokoro `ff_siwis` | Piper `fr_FR-upmc-medium`, speaker `pierre` — data CC BY-SA 4.0 ([UPMC Pierre](https://github.com/marytts/upmc-pierre-data)), attribution required |
   | Português (BR) | Kokoro `pf_dora` | Kokoro `pm_alex` |
@@ -178,7 +179,8 @@ AAOS normative ranges and standard clinical cues. Each check's `basis` is shown 
 | `npm run data:calibrate-rehabpile` | regenerate `docs/calibration-rehabpile.md` |
 | `npm run voices` | generate the coach's voice clips in `public/voice/` (also run by `dev` and `build`; run it by hand to pick up changed coaching text while `dev` is running) (downloads the Kokoro and Piper models, ≈700 MB, into `data/` on first run) |
 | `npm run voices:tara` | record new or changed English female phrases with Orpheus 3B "tara" into `voice-recordings/` (needs an NVIDIA GPU and the Python setup in [docs/voice.md](docs/voice.md)) |
-| `node scripts/e2e-voice.mjs` | headless check that English sessions play only natural-voice clips: tara for female, Kokoro for male (needs `npm run dev`, built clips, and `public/test-videos/squat-side.webm`) |
+| `npm run voices:maya` | the same for English male, Maya1 "warm-30s" (each take must also sound like the committed reference take) |
+| `node scripts/e2e-voice.mjs` | headless check that English sessions play only the recorded clips: tara for female, Maya1 warm-30s for male (needs `npm run dev`, built clips, and `public/test-videos/squat-side.webm`) |
 | `node scripts/e2e-smoke.mjs` | headless Chromium end-to-end: library → setup → live session on a real exercise video → summary (needs `npm run dev`, `npx playwright install chromium`, and a clip in `public/test-videos/`) |
 
 **Deep link for demos and tests:** `/?exercise=squat&video=/clip.webm&goal=0.8&reps=5&voice=0&delegate=CPU` starts a session

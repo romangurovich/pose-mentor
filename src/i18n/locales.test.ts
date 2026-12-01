@@ -68,9 +68,9 @@ describe("gender-neutral address", () => {
 });
 
 describe("natural voices", () => {
-  it("gives every language and gender one: Kokoro where it has the language, Piper otherwise, Orpheus for English female", () => {
+  it("gives every language and gender one: Kokoro where it has the language, Piper otherwise; English is recorded (Orpheus, Maya1)", () => {
     const v = (id: string, g: "female" | "male") => clipVoice(getLocale(id), g);
-    expect([v("en", "female"), v("en", "male")]).toEqual(["orpheus-tara", "am_michael"]);
+    expect([v("en", "female"), v("en", "male")]).toEqual(["orpheus-tara", "maya-warm-30s"]);
     expect([v("es", "female"), v("es", "male")]).toEqual(["ef_dora", "em_alex"]);
     expect([v("fr", "female"), v("fr", "male")]).toEqual(["ff_siwis", "fr_FR-upmc-medium-pierre"]); // no male French Kokoro
     expect([v("pt", "female"), v("pt", "male")]).toEqual(["pf_dora", "pm_alex"]);

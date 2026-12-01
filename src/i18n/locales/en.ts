@@ -234,6 +234,6 @@ export const en: Locale = {
     male: [/\balex\b|daniel|tom|aaron|evan|nathan|oliver|arthur|rishi|fred/i, /guy|david|mark|ryan|george|eric|christopher|andrew|brian/i, /google uk english male/i, /eddy|reed|rocko|grandpa/i],
   },
 
-  // female: Orpheus 3B "tara", recorded on a GPU (docs/voice.md); male: Kokoro
-  tts: { female: { engine: "orpheus", voice: "tara" }, male: { engine: "kokoro", voice: "am_michael" } },
+  // both recorded on a GPU (docs/voice.md): female Orpheus 3B "tara", male Maya1 "warm-30s"
+  tts: { female: { engine: "orpheus", voice: "tara" }, male: { engine: "maya", voice: "warm-30s" } },
 };

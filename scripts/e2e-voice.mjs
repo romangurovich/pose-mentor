@@ -1,6 +1,6 @@
 /**
  * Headless check of the coach's voice on a real exercise video, in English: with the female voice every line should
- * play one of tara's clips, with the male voice one of Kokoro am_michael's, and the device voice should never be used.
+ * play one of tara's clips (Orpheus), with the male voice one of warm-30s's (Maya1), and the device voice should never be used.
  *
  *   npm run voices && npm run dev   # in another terminal
  *   node scripts/e2e-voice.mjs [--video /test-videos/squat-side.webm] [--seconds 35]
@@ -54,7 +54,7 @@ async function session(gender) {
 }
 
 const fail = [];
-for (const [gender, folder] of [["female", "orpheus-tara"], ["male", "am_michael"]]) {
+for (const [gender, folder] of [["female", "orpheus-tara"], ["male", "maya-warm-30s"]]) {
   const s = await session(gender);
   console.log(`${gender}:`, JSON.stringify({ ...s, clips: `${s.clips.length} played [${s.clips.join(", ")}]` }, null, 1));
   if (!s.manifest) fail.push(`${gender}: manifest not loaded`);

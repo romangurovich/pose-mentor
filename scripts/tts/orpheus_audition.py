@@ -190,10 +190,15 @@ def generate_batch(tok, model, snac, voices: list[str], text: str, seed: int, te
 
 def generate_pairs(tok, model, snac, pairs: list[tuple[str, str]], seed: int, temperature: float) -> list[np.ndarray]:
     """Several (voice, text) prompts at once: left-pad them and generate as one batch."""
-    voices = [v for v, _ in pairs]
     prompts = [build_prompt(tok, v, text)[0] for v, text in pairs]
+    return generate_prompts(model, snac, prompts, seed, max_new_tokens=1200, temperature=temperature, top_p=0.95, repetition_penalty=1.1)
+
+
+def generate_prompts(model, snac, prompts: list[torch.Tensor], seed: int, pad: int = END_SPEECH, **sampling) -> list[np.ndarray]:
+    """Left-pad token prompts, sample them as one batch and decode each to trimmed audio. Shared with Maya1
+    (maya_audition.py), whose output uses the same SNAC codes and special tokens."""
     width = max(len(p) for p in prompts)
-    ids = torch.full((len(prompts), width), END_SPEECH, dtype=torch.long)
+    ids = torch.full((len(prompts), width), pad, dtype=torch.long)
     mask = torch.zeros_like(ids)
     for i, p in enumerate(prompts):
         ids[i, width - len(p) :] = p
@@ -203,15 +208,12 @@ def generate_pairs(tok, model, snac, pairs: list[tuple[str, str]], seed: int, te
         gen = model.generate(
             input_ids=ids.to("cuda"),
             attention_mask=mask.to("cuda"),
-            max_new_tokens=1200,
             do_sample=True,
-            temperature=temperature,
-            top_p=0.95,
-            repetition_penalty=1.1,
             eos_token_id=END_SPEECH,
-            pad_token_id=END_SPEECH,
+            pad_token_id=pad,
+            **sampling,
         )
-    return [trim(tokens_to_audio(snac, gen[i : i + 1, width:])) for i in range(len(voices))]
+    return [trim(tokens_to_audio(snac, gen[i : i + 1, width:])) for i in range(len(prompts))]
 
 
 def main() -> None:

@@ -7,8 +7,8 @@
  *
  * Kokoro-82M (Apache-2.0) and Piper voices (licences per voice, see README) run here on native ONNX Runtime. English
  * is phonemized by kokoro-js; everything else by eSpeak-NG (GPL-3.0) — a build-time tool only, not shipped with the app.
- * Orpheus voices (English female, "tara") need a GPU, so they're recorded separately (scripts/tts/render_voice.py) into
- * voice-recordings/, which is committed; this script only copies those clips in.
+ * English is recorded on a GPU instead, Orpheus 3B "tara" (female) and Maya1 "warm-30s" (male), by
+ * scripts/tts/render_voice.py into voice-recordings/, which is committed; this script only copies those clips in.
  *
  * Prosody is deliberate (scripts/lib/prosody.ts): each voice is calibrated to a calm per-language pace, and phrases
  * are built clause by clause with fixed pauses. A voice's settings are stored with its clips; when they change, the
@@ -22,8 +22,8 @@ import { env } from "@huggingface/transformers";
 import { createMp3Encoder } from "wasm-media-encoders";
 import { LOCALES } from "../src/i18n/index.ts";
 import { allPhrases } from "../src/tts/phrases.ts";
-import { clipId, voiceKey } from "../src/tts/hash.ts";
-import type { Locale, TtsVoice } from "../src/i18n/types.ts";
+import { clipId, isRecorded, voiceKey } from "../src/tts/hash.ts";
+import type { Locale, RecordedVoice, TtsVoice } from "../src/i18n/types.ts";
 import type { VoiceManifest } from "../src/tts/clips.ts";
 import { loadEspeak } from "./lib/espeak.ts";
 import { phonemizeWithPunctuation } from "./lib/phonemes.ts";
@@ -34,7 +34,7 @@ const ROOT = join(import.meta.dirname, "..");
 const OUT = join(ROOT, "public", "voice");
 const MODEL_DIR = join(ROOT, "data", "kokoro");
 const PIPER_DIR = join(ROOT, "data", "piper");
-/** committed Orpheus recordings, one folder per voice key ("orpheus-tara") */
+/** committed GPU recordings, one folder per voice key ("orpheus-tara", "maya-warm-30s") */
 const RECORDED_DIR = join(ROOT, "voice-recordings");
 const HF = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main";
 
@@ -114,7 +114,7 @@ async function synth(text: string, v: TtsVoice, speed: number): Promise<{ sample
 }
 
 async function synthRaw(text: string, v: TtsVoice, speed: number): Promise<{ samples: Float32Array; rate: number }> {
-  if (v.engine === "orpheus") throw new Error(`${voiceKey(v)} is recorded on a GPU, not synthesized here (npm run voices:tara)`);
+  if (isRecorded(v)) throw new Error(`${voiceKey(v)} is recorded on a GPU, not synthesized here (npm run voices:${recordScript(v)})`);
   if (v.engine === "piper") {
     const key = voiceKey(v);
     if (!piper.has(key)) piper.set(key, loadPiper(PIPER_DIR, v.model, v.speaker, ipa));
@@ -174,11 +174,17 @@ interface VoiceSettings {
 }
 const REV = 2;
 
+/** the npm script that records a GPU voice ("voices:tara") */
+function recordScript(v: RecordedVoice): string {
+  return v.engine === "orpheus" ? v.voice : v.engine;
+}
+
 /**
- * An Orpheus voice: copy its recordings for the current phrases into public/voice; phrases without one are left out
+ * A recorded voice (Orpheus, Maya1): copy its recordings for the current phrases into public/voice; phrases without one are left out
  * of the manifest (the app uses the device voice for them) and listed so they can be recorded.
  */
-function copyRecorded(l: Locale, voice: string, dir: string): string[] {
+function copyRecorded(l: Locale, v: RecordedVoice, dir: string): string[] {
+  const voice = voiceKey(v);
   const src = join(RECORDED_DIR, voice);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
@@ -194,7 +200,7 @@ function copyRecorded(l: Locale, voice: string, dir: string): string[] {
     ids.push(id);
   }
   console.log(`${voice}: ${ids.length} recorded clips copied`);
-  if (missing.length) console.warn(`${voice}: ${missing.length} phrases not recorded yet (device voice until \`npm run voices:tara\`): ${JSON.stringify(missing)}`);
+  if (missing.length) console.warn(`${voice}: ${missing.length} phrases not recorded yet (device voice until \`npm run voices:${recordScript(v)}\`): ${JSON.stringify(missing)}`);
   return [...new Set(ids)].sort();
 }
 
@@ -205,8 +211,8 @@ for (const l of LOCALES) {
   for (const v of Object.values(l.tts ?? {})) {
     const voice = voiceKey(v);
     const dir = join(OUT, voice);
-    if (v.engine === "orpheus") {
-      manifest.voices[voice] = copyRecorded(l, voice, dir);
+    if (isRecorded(v)) {
+      manifest.voices[voice] = copyRecorded(l, v, dir);
       continue;
     }
     const settingsFile = join(dir, "settings.json");

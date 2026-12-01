@@ -7,8 +7,6 @@
     "directory": "./dist",
     "not_found_handling": "single-page-application"
   },
-  "routes": [
-    { "pattern": "pose-mentor.com", "custom_domain": true },
-    { "pattern": "www.pose-mentor.com", "custom_domain": true }
-  ]
+  // www redirects here via workers/www-redirect
+  "routes": [{ "pattern": "pose-mentor.com", "custom_domain": true }]
 }

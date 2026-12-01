@@ -1,0 +1,7 @@
+// Deploy with: npx wrangler deploy -c workers/www-redirect/wrangler.jsonc
+{
+  "name": "pose-mentor-www",
+  "main": "index.js",
+  "compatibility_date": "2026-11-01",
+  "routes": [{ "pattern": "www.pose-mentor.com", "custom_domain": true }]
+}

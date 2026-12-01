@@ -1,0 +1,3 @@
+# files in dist/ that are not uploaded to Cloudflare
+models/pose_landmarker_heavy.task
+test-videos

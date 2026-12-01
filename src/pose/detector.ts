@@ -14,6 +14,17 @@ export interface DetectorInfo {
 
 const BASE = import.meta.env.BASE_URL;
 
+/**
+ * The heavy model (29 MB) is over Cloudflare's 25 MiB per-file limit, so production builds fetch it from
+ * Google's model store (CORS-enabled) instead of our own origin; see public/.assetsignore.
+ */
+const HEAVY_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task";
+
+function modelUrl(variant: ModelVariant): string {
+  if (variant === "heavy" && import.meta.env.PROD) return HEAVY_URL;
+  return `${BASE}models/pose_landmarker_${variant}.task`;
+}
+
 export class PoseDetector {
   private landmarker: PoseLandmarker | null = null;
   private lastTs = -1;
@@ -24,7 +35,7 @@ export class PoseDetector {
     const fileset = await FilesetResolver.forVisionTasks(`${BASE}wasm`);
     const make = (delegate: "GPU" | "CPU") =>
       PoseLandmarker.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath: `${BASE}models/pose_landmarker_${variant}.task`, delegate },
+        baseOptions: { modelAssetPath: modelUrl(variant), delegate },
         runningMode: "VIDEO",
         numPoses: 1,
         minPoseDetectionConfidence: 0.5,
